@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Модули LSPosed</title>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f7f7f7;--card:#fff;--text:#000;--sub:#7a7a7a;--field:#e9e9e9;--blue:#3482ff;--tint:#e8f1ff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#202020;--text:#f2f2f2;--sub:#909090;--field:#262626;--blue:#4a90ff;--tint:#17294a;color-scheme:dark}}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font:400 15px/1.45 "Golos Text",system-ui,sans-serif;padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+main{max-width:720px;margin:auto;padding:0 12px}
+h1{font-size:32px;font-weight:400;padding:calc(36px + env(safe-area-inset-top)) 14px 4px}
+.sub{color:var(--sub);padding:0 14px 16px;font-size:13px}
+.top{position:sticky;top:0;background:var(--bg);padding:calc(8px + env(safe-area-inset-top)) 0 8px;z-index:2}
+input[type=search]{width:100%;border:0;border-radius:16px;background:var(--field);color:var(--text);font:inherit;padding:13px 18px}
+.row{display:flex;gap:8px;overflow-x:auto;padding-top:10px;scrollbar-width:none}
+button,.btn{font:500 14px "Golos Text",system-ui,sans-serif;border:0;border-radius:14px;background:var(--tint);color:var(--blue);padding:10px 16px;cursor:pointer;text-decoration:none;white-space:nowrap;display:inline-block}
+.row button{background:var(--card);color:var(--text)}
+.row button.on{background:var(--blue);color:#fff}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+article,.box{background:var(--card);border-radius:20px;padding:18px;margin-top:12px}
+h2{font-size:17px;font-weight:500;overflow-wrap:anywhere}
+.pkg,.meta{color:var(--sub);font-size:13px;overflow-wrap:anywhere}
+.desc{margin:8px 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px}
+.more{display:block;width:100%;margin-top:12px;padding:14px}
+dialog{border:0;background:var(--card);color:var(--text);width:100%;max-width:720px;max-height:85vh;max-height:85dvh;overscroll-behavior:contain;margin:auto auto 0;border-radius:28px 28px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom));overflow-wrap:anywhere}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.file{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);border-radius:16px;padding:12px 14px;margin-top:8px}
+article{cursor:pointer}
+.full{white-space:pre-line;margin-top:10px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>Модули LSPosed</h1>
+<p class="sub" id="info">Загружаю каталог</p>
+<div class="top"><input type="search" id="q" placeholder="Поиск модулей" aria-label="Поиск модулей"></div>
+<div class="row" id="roms"></div>
+<div class="row" id="cats"></div>
+<div class="row" id="sorts"></div>
+<div id="list"></div>
+</main>
+<dialog id="sheet"></dialog>
+<script>
+const HOSTS=["https://backup.modules.lsposed.org/","https://modules.lsposed.org/"];
+const RULES=[
+["Мессенджеры",/telegram|whatsapp|wechat|tencent\.mm|mobileqq|messenger|discord|zalo|line\.android|微信|聊天/i],
+["Реклама",/\bads?\b|adblock|advert|removes? ads|去广告|广告|净化|реклам/i],
+["Видео и музыка",/youtube|tiktok|bilibili|spotify|music|video|player|aweme|视频|音乐|短剧/i],
+["Соцсети",/instagram|reddit|twitter|facebook|weibo|zhihu|xhs|coolapk|微博|小红书/i],
+["Приватность",/privacy|spoof|fake|hide|location|secur|guard|隐私|定位|伪装|防撤回/i],
+["Интерфейс",/systemui|status ?bar|launcher|theme|icon|lock ?screen|notification|clock|状态栏|桌面|通知|锁屏|美化/i],
+["Система прошивки",/hyperos|miui|one ?ui|coloros|oxygenos|magicos|flyme|pixel|samsung|oppo|xiaomi|系统/i],
+["Камера и фото",/camera|photo|gallery|screenshot|相机|相册|截图/i],
+["Игры",/game|游戏/i]];
+const ROMS={"MIUI / HyperOS":/miui|hyper ?os|xiaomi|redmi|\bpoco\b|小米|红米|澎湃/i,"One UI":/one ?ui|samsung|com\.sec\.android|三星/i,"OriginOS":/origin ?os|funtouch|\bvivo\b|com\.vivo|com\.bbk|iqoo/i,"OxygenOS":/oxygen ?os|oneplus|一加/i,"ColorOS":/color ?os|com\.oplus|com\.coloros|\boppo\b|realme ?ui/i,"Pixel / AOSP":/\bpixel\b|nexuslauncher|\baosp\b|lineage|crdroid/i};
+let rom="Все прошивки";
+const fits=m=>rom==="Все прошивки"||m.roms.includes(rom);
+function roms(m){const t=[m.name,m.description,m.summary,(m.scope||[]).join(" ")].join(" ");return Object.keys(ROMS).filter(n=>ROMS[n].test(t))}
+const SORTS={"Новые":(a,b)=>b.time.localeCompare(a.time),"Популярные":(a,b)=>b.stars-a.stars,"По имени":(a,b)=>a.title.localeCompare(b.title)};
+let all=[],host=HOSTS[0],cat="Все",sort="Новые",limit=30;
+const $=id=>document.getElementById(id);
+const cache=(()=>{try{return JSON.parse(localStorage.getItem("ru"))||{}}catch(e){return{}}})();
+const queue=[],pending=new Map();
+let tr=true,active=0,timer,pause=0;
+function save(){clearTimeout(timer);timer=setTimeout(()=>{try{localStorage.setItem("ru",JSON.stringify(Object.fromEntries(Object.entries(cache).slice(-2000))))}catch(e){}},800)}
+function pump(){
+  if(Date.now()<pause)return;
+  while(active<4&&queue.length){
+    const [s,done]=queue.shift();
+    active++;
+    fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ru&dt=t&q="+encodeURIComponent(s.slice(0,700)))
+      .then(r=>{if(!r.ok)throw r.status;return r.json()})
+      .then(d=>{cache[s]=d[0].map(x=>x[0]).join("")+(s.length>700?"…":"");save();done(cache[s])})
+      .catch(()=>{pause=Date.now()+30000;setTimeout(pump,30000);done(s)})
+      .finally(()=>{pending.delete(s);active--;pump()})}}
+function translate(s){if(cache[s])return Promise.resolve(cache[s]);if(!pending.has(s))pending.set(s,new Promise(done=>{queue.push([s,done]);pump()}));return pending.get(s)}
+function foreign(s){const n=r=>(s.match(r)||[]).length,all=n(/\p{L}/gu),ru=n(/[а-яё]/gi),cjk=n(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g);return all>0&&ru<=all-ru+2*cjk}
+function put(node,s,go=true){node.textContent=s;if(tr&&go&&s&&foreign(s))translate(s).then(t=>node.textContent=t);return node}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function link(url,text){const a=el("a","btn",text);if(/^https:\/\//i.test(url)){a.href=url;a.target="_blank";a.rel="noopener"}return a}
+const date=s=>s?new Date(s).toLocaleDateString("ru-RU"):"";
+function category(t){const head=[t.name,t.description,(t.scope||[]).join(" ")].join(" ");const full=head+" "+(t.summary||"");for(const src of [head,full])for(const [n,r] of RULES)if(r.test(src))return n;return "Разное"}
+function prepare(data){
+all=data.filter(m=>m&&m.name&&!m.hide&&(m.latestRelease||(m.releases||[]).length)).map(m=>({raw:m,id:m.name,title:m.description||m.name,text:m.summary||"",cat:category(m),roms:roms(m),stars:m.stargazerCount||0,time:m.latestReleaseTime||m.updatedAt||"",ver:m.latestRelease||""}));
+$("info").textContent=all.length+" модулей из репозитория LSPosed";
+chips();render()}
+function chip(label,on,fn){const b=el("button",on?"on":"",label);b.onclick=fn;return b}
+function fill(id,nodes){const r=$(id),x=r.scrollLeft;r.replaceChildren(...nodes);r.scrollLeft=x}
+function chips(){
+  fill("roms",["Все прошивки",...Object.keys(ROMS)].map(n=>
+    chip(n==="Все прошивки"?n:n+" "+all.filter(m=>m.roms.includes(n)).length,n===rom,()=>{rom=n;limit=30;chips();render()})));
+  const base=all.filter(fits),count={"Все":base.length};
+  base.forEach(m=>count[m.cat]=(count[m.cat]||0)+1);
+  if(!count[cat])cat="Все";
+  fill("cats",["Все",...RULES.map(r=>r[0]),"Разное"].filter(n=>count[n]).map(n=>
+    chip(n+" "+count[n],n===cat,()=>{cat=n;limit=30;chips();render()})));
+  fill("sorts",[
+    ...Object.keys(SORTS).map(n=>chip(n,n===sort,()=>{sort=n;limit=30;chips();render()})),
+    chip("🌐 Перевод",tr,()=>{tr=!tr;chips();render()})])}
+function render(){
+  const q=$("q").value.trim().toLowerCase();
+  const found=all
+    .filter(m=>fits(m)&&(cat==="Все"||m.cat===cat)&&(!q||[m.id,m.title,m.text,cache[m.title],cache[m.text]].join(" ").toLowerCase().includes(q)))
+    .sort(SORTS[sort]);
+  const nodes=found.slice(0,limit).map(card);
+  if(!found.length)nodes.push(el("div","box","Ничего не нашлось, попробуйте другое слово или категорию"));
+  if(found.length>limit){
+    const b=el("button","more","Показать ещё");
+    b.onclick=()=>{limit+=30;render()};
+    nodes.push(b)}
+  $("list").replaceChildren(...nodes)}
+function card(m){
+  const a=el("article"),foot=el("div","foot"),btn=el("button","","Скачать");
+  btn.onclick=e=>{e.stopPropagation();showFiles(m)};
+  a.tabIndex=0;
+  a.onclick=()=>about(m);
+  a.onkeydown=e=>{if(e.key==="Enter"&&e.target===a)about(m)};
+  foot.append(el("span","meta",[m.cat,...m.roms,date(m.time)].filter(Boolean).join(", ")),btn);
+  a.append(put(el("h2"),m.title),el("p","pkg",m.id),put(el("p","desc"),m.text),foot);
+  return a}
+const assets=r=>(r&&r.releaseAssets||[]).filter(f=>f.downloadUrl);
+function plain(x){
+if(x.readmeHTML){const doc=new DOMParser().parseFromString(x.readmeHTML,"text/html");doc.querySelectorAll("style,script").forEach(e=>e.remove());doc.querySelectorAll("li").forEach(e=>e.prepend("• "));doc.querySelectorAll("p,li,h1,h2,h3,h4,h5,h6,pre,tr,br,div").forEach(e=>e.append("\n"));return doc.body.textContent.replace(/\n\s*\n/g,"\n\n").trim()}
+return (x.readme||"").replace(/!\[[^\]]*\]\([^)]*\)/g,"").replace(/\[([^\]]*)\]\([^)]*\)/g,"$1").replace(/<[^>]+>/g,"").replace(/^#+ |\*\*|`/gm,"").trim()}
+function chunks(text){const out=[];let cur="";
+for(let line of text.split("\n")){
+while(line.length>700){let i=line.lastIndexOf(" ",700);if(i<300)i=700;if(cur.trim())out.push(cur);cur="";out.push(line.slice(0,i));line=line.slice(i)}
+if(cur.length+line.length>699){if(cur.trim())out.push(cur);cur=line}else cur=cur?cur+"\n"+line:line}
+if(cur.trim())out.push(cur);return out}
+async function about(m){
+const d=$("sheet"),body=el("div","","Загружаю описание"),acts=el("div","acts");
+const close=el("button","","Закрыть");close.onclick=()=>d.close();
+const get=el("button","","Скачать");get.onclick=()=>{d.close();showFiles(m)};
+acts.append(get,close,link(m.raw.sourceUrl||m.raw.url,"Исходники"));
+d.dataset.id="";
+d.replaceChildren(put(el("h2"),m.title),el("p","pkg",m.id),put(el("p","full"),m.text),body,acts);
+d.showModal();d.scrollTop=0;
+let text=plain(m.raw);
+if(!text){try{const r=await fetch(host+"module/"+encodeURIComponent(m.id)+".json");text=plain(await r.json())}catch(e){body.textContent="Описание не загрузилось, попробуйте ещё раз";return}}
+body.textContent="";
+if(text)body.append(...chunks(text).map((c,i)=>put(el("p","full"),c,i<15)));else body.textContent="Автор не добавил подробное описание"}
+async function showFiles(m){
+const d=$("sheet"),body=el("div","","Ищу файлы");
+const close=el("button","","Закрыть");close.onclick=()=>d.close();
+const acts=el("div","acts");
+acts.append(close,link(m.raw.sourceUrl||m.raw.url,"Исходники"),link("https://modules.lsposed.org/module/"+encodeURIComponent(m.id)+"/","Страница"));
+d.dataset.id=m.id;
+d.replaceChildren(put(el("h2"),m.title),el("p","pkg",m.id),put(el("p"),m.text),body,acts);
+d.showModal();
+let rel=m.raw.releases||[];
+if(!rel.some(r=>assets(r).length)){
+try{const r=await fetch(host+"module/"+encodeURIComponent(m.id)+".json");rel=(await r.json()).releases||[]}catch(e){}}
+if(d.dataset.id!==m.id)return;
+const files=rel.filter(r=>!r.isDraft&&assets(r).length).slice(0,5).flatMap(r=>assets(r).map(f=>{
+const row=el("div","file"),info=el("div");
+info.append(el("p","",f.name),el("p","meta",[r.name,r.isPrerelease?"бета":"",f.size?(f.size/1048576).toFixed(1)+" МБ":"",date(r.publishedAt)].filter(Boolean).join(", ")));
+row.append(info,link(f.downloadUrl,"Скачать"));
+return row}));
+body.textContent="";
+if(files.length)body.append(...files);else body.textContent="Файлы не загрузились, откройте страницу модуля"}
+function fail(){
+$("info").textContent="Каталог не загрузился";
+const box=el("div","box","Браузер не получил данные. Проверьте интернет или VPN. Ещё можно скачать файл modules.json и выбрать его тут");
+const acts=el("div","acts"),pick=el("input");
+pick.type="file";pick.accept=".json";
+pick.onchange=async()=>{try{prepare(JSON.parse(await pick.files[0].text()))}catch(e){box.firstChild.textContent="Это не тот файл, нужен modules.json"}};
+const again=el("button","","Повторить");again.onclick=load;
+acts.append(link(HOSTS[0]+"modules.json","Открыть modules.json"),again,pick);
+box.append(acts);$("list").replaceChildren(box)}
+async function load(){
+$("info").textContent="Загружаю каталог";
+for(const h of HOSTS){
+try{const r=await fetch(h+"modules.json");if(!r.ok)continue;const data=await r.json();host=h;prepare(data);return}catch(e){}}
+fail()}
+let qt;$("q").oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>{limit=30;render()},150)};
+load();
+</script>
+</body>
+</html>
